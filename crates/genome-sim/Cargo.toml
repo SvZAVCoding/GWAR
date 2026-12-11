@@ -1,0 +1,13 @@
+[package]
+name = "genome-sim"
+description = "GENOME WAR: симулятор для CI — прогоны кампаний на сиде, отчёт финалов, сид-регресс (ворота G0)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+gw-core = { path = "../gw-core" }

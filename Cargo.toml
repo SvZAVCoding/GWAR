@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = ["crates/gw-core", "crates/genome-sim", "crates/gw-bevy"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.97.1"
+license = "Proprietary"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = "warn"
+pedantic = "warn"

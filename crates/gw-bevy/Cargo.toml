@@ -1,0 +1,15 @@
+[package]
+name = "gw-bevy"
+description = "GENOME WAR: оболочка Bevy 0.20 (ADR-001) — 3D-виток Э2–Э5 (ADR-002); собирается на runner headless"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Bevy подключается на этапе Э2 (ADR-002) отдельным PR-ом:
+# каркас собирается без движка, чтобы runner проверял ядро без GPU.
+gw-core = { path = "../gw-core" }
