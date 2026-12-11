@@ -8,6 +8,7 @@ pub mod genome;
 pub mod rng;
 pub mod spectrum;
 
+/// Мастер-сид детерминизма: 20261103 — канон v1.2 «Эталон» (GDD гл. 13.2).
 pub const MASTER_SEED: u64 = 20_261_103;
 
 #[cfg(test)]
