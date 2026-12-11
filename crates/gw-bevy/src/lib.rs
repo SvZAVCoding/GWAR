@@ -27,7 +27,7 @@ mod tests {
     fn map_fits_gdd_bounds() {
         let w = 24;
         let h = 20;
-        assert!(w >= MAP_MIN && w <= MAP_MAX_W);
-        assert!(h >= MAP_MIN && h <= MAP_MAX_H);
+        assert!((MAP_MIN..=MAP_MAX_W).contains(&w));
+        assert!((MAP_MIN..=MAP_MAX_H).contains(&h));
     }
 }
