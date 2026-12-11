@@ -49,6 +49,17 @@ mod tests {
     }
 
     #[test]
+    fn rng_below_rejects_tail_for_debias() {
+        // Большая граница: хвост сверх кратного — почти четверть диапазона,
+        // ветка отбраковки срабатывает на мастер-сиде уже на 5-м вызове.
+        let mut rng = SplitMix64::new(MASTER_SEED);
+        let bound = (1u64 << 61) + 1;
+        for _ in 0..64 {
+            assert!(rng.below(bound) < bound);
+        }
+    }
+
+    #[test]
     fn genome_mutates_state() {
         let mut g = Genome::new(GenomeKind::Mission);
         assert_eq!(g.kind, GenomeKind::Mission);
