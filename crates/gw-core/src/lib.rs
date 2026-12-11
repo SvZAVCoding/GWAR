@@ -4,8 +4,8 @@
 //! на любой платформе (мастер-сид 20261103, GDD гл. 13.2).
 //! Никакого I/O и движков: только чистые типы и функции.
 
-pub mod rng;
 pub mod genome;
+pub mod rng;
 pub mod spectrum;
 
 pub const MASTER_SEED: u64 = 20_261_103;
@@ -13,9 +13,9 @@ pub const MASTER_SEED: u64 = 20_261_103;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rng::SplitMix64;
     use crate::genome::Genome;
     use crate::genome::GenomeKind;
+    use crate::rng::SplitMix64;
     use crate::spectrum::Spectrum;
 
     #[test]

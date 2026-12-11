@@ -53,7 +53,11 @@ impl Genome {
     /// Новый геном в нейтральном состоянии.
     #[must_use]
     pub fn new(kind: GenomeKind) -> Self {
-        Self { kind, state: 0, scars: 0 }
+        Self {
+            kind,
+            state: 0,
+            scars: 0,
+        }
     }
 
     /// Мутация от решения игрока: сдвиг состояния, шрам остаётся навсегда.
