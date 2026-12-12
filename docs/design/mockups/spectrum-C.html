@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Спектр РЭБ — макет C «Фрагмент карты»</title>
+<!--
+zai-template: v1
+version: 1.0.0
+updated: 2026-12-12
+description: Интерактивный макет C спектра РЭБ (T-0003-003): фрагмент карты с клетками спектра и станцией РЭБ, слой включается и выключается, клик меняет состояние, проверка читаемости за 5 секунд. Палитра и правила — GDD гл. 11.1–11.2.
+-->
+<style>
+  :root {
+    --paper: #F6F6F5;
+    --olive: #676048;
+    --steel: #4B5563;
+    --brass: #9F8431;
+    --copper: #8C7738;
+    --clay: #A5433A;
+    --blue: #3E6790;
+    --earth: #A5573C;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px;
+    background: var(--paper); color: var(--olive);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--steel); margin: 0 0 18px; }
+  .map {
+    display: grid;
+    grid-template-columns: repeat(12, 44px);
+    grid-template-rows: repeat(6, 44px);
+    gap: 2px;
+    padding: 10px;
+    background: #EFEEE9;
+    border: 1px solid var(--steel);
+    position: relative;
+    width: max-content;
+  }
+  .cell {
+    border: 1px solid rgba(75, 85, 99, .18);
+    background: var(--paper);
+    position: relative;
+    cursor: pointer;
+  }
+  .cell::before {
+    content: ""; position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(75, 85, 99, .12) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(75, 85, 99, .12) 1px, transparent 1px);
+    background-size: 11px 11px;
+  }
+  .cell.s1 { border: 1px dashed var(--copper); }
+  .cell.s1::after { content: ""; position: absolute; inset: 0; background: var(--copper); opacity: .35; }
+  .cell.s2 { border: 2px solid #6B6150; }
+  .cell.s2::after { content: ""; position: absolute; inset: 0; background: #6B6150; opacity: .18; }
+  .cell.s3 { border: 2px double var(--blue); }
+  .cell.s3::after {
+    content: ""; position: absolute; inset: 0;
+    background-image: radial-gradient(var(--blue) 1px, transparent 1.3px);
+    background-size: 6px 6px; opacity: .55;
+  }
+  .cell.s4 { border: 1px solid var(--clay); box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 4px var(--clay); }
+  .cell.s4::after { content: ""; position: absolute; inset: 0; background: #2A2420; opacity: .82; }
+  .map.layer-off .cell.s1::after,
+  .map.layer-off .cell.s2::after,
+  .map.layer-off .cell.s3::after,
+  .map.layer-off .cell.s4::after { display: none; }
+  .map.layer-off .cell.s1,
+  .map.layer-off .cell.s2,
+  .map.layer-off .cell.s3,
+  .map.layer-off .cell.s4 { border: 1px solid rgba(75, 85, 99, .18); }
+  .station {
+    position: absolute; left: 212px; top: 118px;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--brass); border: 2px solid var(--paper);
+    box-shadow: 0 0 0 1px var(--brass);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--paper); font-size: 14px; font-weight: 700;
+    pointer-events: none;
+  }
+  .controls { margin-top: 20px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  button {
+    font: 14px system-ui, sans-serif; padding: 9px 14px;
+    background: var(--paper); color: var(--olive); border: 1px solid var(--brass); cursor: pointer;
+  }
+  button:hover { background: #F0EEE8; }
+  .timer { font: 600 20px/1 system-ui, sans-serif; color: var(--brass); min-width: 40px; text-align: center; }
+  .hint { color: var(--steel); font-size: 13px; margin-top: 12px; }
+  .legend { margin-top: 18px; display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; }
+  .legend span::before {
+    content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 6px;
+    border: 1px solid var(--steel); vertical-align: -2px;
+  }
+  .legend .l1::before { border: 1px dashed var(--copper); background: rgba(140, 119, 56, .35); }
+  .legend .l2::before { border: 2px solid #6B6150; background: rgba(107, 97, 80, .18); }
+  .legend .l3::before { border: 2px double var(--blue); background-image: radial-gradient(var(--blue) 1px, transparent 1.3px); background-size: 5px 5px; }
+  .legend .l4::before { border: 2px solid var(--clay); background: #2A2420; }
+</style>
+</head>
+<body>
+  <h1>Спектр РЭБ — макет C «Фрагмент карты»</h1>
+  <p class="sub">Клетки спектра на карте и станция РЭБ. Слой можно выключить — остаётся чистая карта.</p>
+
+  <div class="map" id="map">
+    <div class="station" title="Станция РЭБ">Р</div>
+  </div>
+
+  <div class="controls">
+    <button id="layer" type="button">Выключить слой РЭБ</button>
+    <button id="check" type="button">Проверка: 5 секунд</button>
+    <span class="timer" id="timer">—</span>
+    <button id="reset" type="button">Сброс</button>
+  </div>
+  <p class="hint">Клик по клетке меняет состояние; проверка прячет слой на 5 секунд — оцените, читается ли карта.</p>
+
+  <div class="legend">
+    <span class="l1">Глушение FPV</span>
+    <span class="l2">Глушение связи</span>
+    <span class="l3">Спуфинг GPS</span>
+    <span class="l4">Мёртвая зона</span>
+  </div>
+
+<script>
+  var STATES = ['Чисто', 'Глушение FPV', 'Глушение связи', 'Спуфинг GPS', 'Мёртвая зона'];
+  var CLASSES = ['s0', 's1', 's2', 's3', 's4'];
+  var map = document.getElementById('map');
+  var cells = [];
+  var COLS = 12, ROWS = 6;
+
+  function pattern(col, row) {
+    /* Не случай: фиксированный узор, чтобы макет был воспроизводим (сид 20261103). */
+    var v = (col * 7 + row * 11 + (col * row) % 5) % 9;
+    if (v === 0 || v === 3) { return 1; }   /* глушение FPV */
+    if (v === 2 || v === 6) { return 2; }   /* глушение связи */
+    if (v === 4) { return 3; }              /* спуфинг GPS */
+    if (v === 8 && col < 6) { return 4; }   /* мёртвая зона */
+    return 0;                               /* чисто */
+  }
+
+  for (var r = 0; r < ROWS; r += 1) {
+    for (var c = 0; c < COLS; c += 1) {
+      var state = pattern(c, r);
+      var cell = document.createElement('div');
+      cell.className = 'cell ' + CLASSES[state];
+      cell.setAttribute('data-state', state);
+      cell.setAttribute('role', 'button');
+      cell.setAttribute('tabindex', '0');
+      cell.setAttribute('aria-label', STATES[state]);
+      map.appendChild(cell);
+      cells.push(cell);
+      cell.addEventListener('click', function () { cycle(this); });
+      cell.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cycle(this); }
+      });
+    }
+  }
+
+  function cycle(cell) {
+    var next = (Number(cell.getAttribute('data-state')) + 1) % 5;
+    cell.setAttribute('data-state', next);
+    cell.className = 'cell ' + CLASSES[next];
+    cell.setAttribute('aria-label', STATES[next]);
+  }
+
+  document.getElementById('layer').addEventListener('click', function () {
+    var off = map.classList.toggle('layer-off');
+    this.textContent = off ? 'Включить слой РЭБ' : 'Выключить слой РЭБ';
+  });
+
+  document.getElementById('reset').addEventListener('click', function () {
+    var i = 0;
+    for (var r = 0; r < ROWS; r += 1) {
+      for (var c = 0; c < COLS; c += 1) {
+        var state = pattern(c, r);
+        var cell = cells[i];
+        cell.setAttribute('data-state', state);
+        cell.className = 'cell ' + CLASSES[state];
+        cell.setAttribute('aria-label', STATES[state]);
+        i += 1;
+      }
+    }
+  });
+
+  document.getElementById('check').addEventListener('click', function () {
+    var btn = this;
+    var timer = document.getElementById('timer');
+    map.classList.add('layer-off');
+    btn.disabled = true;
+    var left = 5;
+    timer.textContent = left;
+    var iv = setInterval(function () {
+      left -= 1;
+      timer.textContent = left;
+      if (left <= 0) {
+        clearInterval(iv);
+        timer.textContent = '—';
+        map.classList.remove('layer-off');
+        btn.disabled = false;
+      }
+    }, 1000);
+  });
+</script>
+</body>
+</html>

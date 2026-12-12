@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Спектр РЭБ — макет B «Сетка 3×3»</title>
+<!--
+zai-template: v1
+version: 1.0.0
+updated: 2026-12-12
+description: Интерактивный макет B спектра РЭБ (T-0003-003): сетка 3×3 клеток, клик меняет состояние, панель имени клетки, проверка читаемости за 5 секунд. Палитра и правила — GDD гл. 11.1–11.2.
+-->
+<style>
+  :root {
+    --paper: #F6F6F5;
+    --olive: #676048;
+    --steel: #4B5563;
+    --brass: #9F8431;
+    --copper: #8C7738;
+    --clay: #A5433A;
+    --blue: #3E6790;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px;
+    background: var(--paper); color: var(--olive);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--steel); margin: 0 0 18px; }
+  .layout { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  .grid { display: grid; grid-template-columns: repeat(3, 118px); grid-template-rows: repeat(3, 118px); gap: 10px; }
+  .cell {
+    border: 2px solid var(--steel);
+    background: var(--paper);
+    position: relative;
+    cursor: pointer;
+    transition: transform .1s ease;
+  }
+  .cell:hover { transform: scale(1.04); }
+  .cell::before {
+    content: ""; position: absolute; inset: 0;
+    background-image:
+      linear-gradient(var(--steel) 1px, transparent 1px),
+      linear-gradient(90deg, var(--steel) 1px, transparent 1px);
+    background-size: 24px 24px;
+    opacity: .12;
+  }
+  .cell.s1 { border: 2px dashed var(--copper); }
+  .cell.s1::after { content: ""; position: absolute; inset: 0; background: var(--copper); opacity: .35; }
+  .cell.s2 { border: 3px solid #6B6150; box-shadow: inset 0 0 0 2px #6B6150; }
+  .cell.s2::after { content: ""; position: absolute; inset: 0; background: #6B6150; opacity: .18; }
+  .cell.s3 { border: 3px double var(--blue); }
+  .cell.s3::after {
+    content: ""; position: absolute; inset: 0;
+    background-image: radial-gradient(var(--blue) 1px, transparent 1.4px);
+    background-size: 8px 8px; opacity: .55;
+  }
+  .cell.s4 { border: 2px solid var(--clay); box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 5px var(--clay); }
+  .cell.s4::after { content: ""; position: absolute; inset: 0; background: #2A2420; opacity: .82; }
+  .panel {
+    min-width: 240px;
+    border: 1px solid var(--steel);
+    padding: 14px 16px;
+    background: #FBFAF7;
+  }
+  .panel h2 { font-size: 14px; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .04em; color: var(--steel); }
+  .panel .name { font-size: 20px; font-weight: 600; min-height: 26px; }
+  .panel .desc { margin-top: 6px; font-size: 13px; color: var(--steel); }
+  .panel.hidden .name, .panel.hidden .desc { visibility: hidden; }
+  .controls { margin-top: 20px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  button {
+    font: 14px system-ui, sans-serif; padding: 9px 14px;
+    background: var(--paper); color: var(--olive); border: 1px solid var(--brass); cursor: pointer;
+  }
+  button:hover { background: #F0EEE8; }
+  .timer { font: 600 20px/1 system-ui, sans-serif; color: var(--brass); min-width: 40px; text-align: center; }
+  .hint { color: var(--steel); font-size: 13px; margin-top: 12px; }
+</style>
+</head>
+<body>
+  <h1>Спектр РЭБ — макет B «Сетка 3×3»</h1>
+  <p class="sub">Девять клеток, состояния перемешаны. Клик по клетке меняет состояние; панель справа называет его.</p>
+
+  <div class="layout">
+    <div class="grid" id="grid"></div>
+    <div class="panel" id="panel">
+      <h2>Клетка</h2>
+      <div class="name" id="cellName">—</div>
+      <div class="desc" id="cellDesc">Кликните клетку, чтобы выбрать.</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="check" type="button">Проверка: 5 секунд</button>
+    <span class="timer" id="timer">—</span>
+    <button id="reset" type="button">Сброс</button>
+  </div>
+  <p class="hint">Проверка: панель и подписи скрыты на 5 секунд — успейте прочитать состояния сетки.</p>
+
+<script>
+  var STATES = ['Чисто', 'Глушение FPV', 'Глушение связи', 'Спуфинг GPS', 'Мёртвая зона'];
+  var DESCS = [
+    'Без оверлея: обычный видеосигнал.',
+    'Охристый пунктир, заливка 35 %: видео рвётся.',
+    'Серо-коричневый сплошной контур: телеметрия пропадает.',
+    'Синий двойной пунктир: навигация врёт.',
+    'Тёмная заливка, тройной контур: дрон теряется.'
+  ];
+  var CLASSES = ['s0', 's1', 's2', 's3', 's4'];
+  var INITIAL = [2, 0, 4, 1, 3, 0, 4, 2, 1];
+  var grid = document.getElementById('grid');
+  var nameEl = document.getElementById('cellName');
+  var descEl = document.getElementById('cellDesc');
+  var cells = [];
+
+  INITIAL.forEach(function (state, i) {
+    var cell = document.createElement('div');
+    cell.className = 'cell ' + CLASSES[state];
+    cell.setAttribute('data-state', state);
+    cell.setAttribute('role', 'button');
+    cell.setAttribute('tabindex', '0');
+    cell.setAttribute('aria-label', STATES[state]);
+    grid.appendChild(cell);
+    cells.push(cell);
+    cell.addEventListener('click', function () { select(this); });
+    cell.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(this); }
+    });
+  });
+
+  function select(cell) {
+    var state = (Number(cell.getAttribute('data-state')) + 1) % 5;
+    cell.setAttribute('data-state', state);
+    cell.className = 'cell ' + CLASSES[state];
+    cell.setAttribute('aria-label', STATES[state]);
+    nameEl.textContent = STATES[state];
+    descEl.textContent = DESCS[state];
+  }
+
+  document.getElementById('reset').addEventListener('click', function () {
+    cells.forEach(function (cell, i) {
+      cell.setAttribute('data-state', INITIAL[i]);
+      cell.className = 'cell ' + CLASSES[INITIAL[i]];
+      cell.setAttribute('aria-label', STATES[INITIAL[i]]);
+    });
+    nameEl.textContent = '—';
+    descEl.textContent = 'Кликните клетку, чтобы выбрать.';
+  });
+
+  document.getElementById('check').addEventListener('click', function () {
+    var btn = this;
+    var timer = document.getElementById('timer');
+    var panel = document.getElementById('panel');
+    panel.classList.add('hidden');
+    btn.disabled = true;
+    var left = 5;
+    timer.textContent = left;
+    var iv = setInterval(function () {
+      left -= 1;
+      timer.textContent = left;
+      if (left <= 0) {
+        clearInterval(iv);
+        timer.textContent = '—';
+        panel.classList.remove('hidden');
+        btn.disabled = false;
+      }
+    }, 1000);
+  });
+</script>
+</body>
+</html>

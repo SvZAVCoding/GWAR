@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Спектр РЭБ — макет A «Ряд состояний»</title>
+<!--
+zai-template: v1
+version: 1.0.0
+updated: 2026-12-12
+description: Интерактивный макет A спектра РЭБ (T-0003-003): пять состояний клетки в ряд, клик меняет состояние, проверка читаемости за 5 секунд. Палитра и правила — GDD гл. 11.1–11.2.
+-->
+<style>
+  :root {
+    --paper: #F6F6F5;
+    --olive: #676048;
+    --steel: #4B5563;
+    --earth: #A5573C;
+    --brass: #9F8431;
+    --copper: #8C7738;
+    --clay: #A5433A;
+    --worm: #487C59;
+    --blue: #3E6790;
+    --amber: #E8A13C;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px;
+    background: var(--paper);
+    color: var(--olive);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--steel); margin: 0 0 20px; }
+  .row { display: flex; gap: 18px; flex-wrap: wrap; }
+  .cell {
+    width: 132px; height: 132px;
+    border: 2px solid var(--steel);
+    background: var(--paper);
+    position: relative;
+    cursor: pointer;
+    transition: transform .12s ease;
+  }
+  .cell:hover { transform: translateY(-2px); }
+  .cell::before { /* сетка базы */
+    content: "";
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(var(--steel) 1px, transparent 1px),
+      linear-gradient(90deg, var(--steel) 1px, transparent 1px);
+    background-size: 26px 26px;
+    opacity: .12;
+  }
+  .cell.s1 { border: 2px dashed var(--copper); }
+  .cell.s1::after { content: ""; position: absolute; inset: 0; background: var(--copper); opacity: .35; }
+  .cell.s2 { border: 3px solid #6B6150; box-shadow: inset 0 0 0 2px #6B6150; }
+  .cell.s2::after { content: ""; position: absolute; inset: 0; background: #6B6150; opacity: .18; }
+  .cell.s3 { border: 3px double var(--blue); }
+  .cell.s3::after {
+    content: ""; position: absolute; inset: 0;
+    background-image: radial-gradient(var(--blue) 1px, transparent 1.4px);
+    background-size: 9px 9px; opacity: .55;
+  }
+  .cell.s4 { border: 2px solid var(--clay); box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 5px var(--clay); }
+  .cell.s4::after { content: ""; position: absolute; inset: 0; background: #2A2420; opacity: .82; }
+  .cap {
+    margin-top: 8px;
+    font-size: 13px;
+    text-align: center;
+    min-height: 20px;
+    color: var(--olive);
+  }
+  .cap.hidden { visibility: hidden; }
+  .controls { margin-top: 24px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  button {
+    font: 14px system-ui, sans-serif;
+    padding: 9px 14px;
+    background: var(--paper);
+    color: var(--olive);
+    border: 1px solid var(--brass);
+    cursor: pointer;
+  }
+  button:hover { background: #F0EEE8; }
+  .timer {
+    font: 600 20px/1 system-ui, sans-serif;
+    color: var(--brass);
+    min-width: 40px;
+    text-align: center;
+  }
+  .hint { color: var(--steel); font-size: 13px; margin-top: 14px; }
+  .legend { margin-top: 22px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; max-width: 620px; font-size: 13px; }
+  .legend b { color: var(--olive); }
+</style>
+</head>
+<body>
+  <h1>Спектр РЭБ — макет A «Ряд состояний»</h1>
+  <p class="sub">Пять состояний клетки в ряд. Задача: состояние читается за 5 секунд без пояснений.</p>
+
+  <div class="row" id="row"></div>
+
+  <div class="controls">
+    <button id="check" type="button">Проверка: 5 секунд</button>
+    <span class="timer" id="timer">—</span>
+    <button id="labels" type="button">Скрыть подписи</button>
+    <button id="reset" type="button">Сброс</button>
+  </div>
+  <p class="hint">Клик по клетке меняет состояние по кругу: чисто → глушение FPV → глушение связи → спуфинг GPS → мёртвая зона.</p>
+
+  <div class="legend">
+    <div><b>Чисто</b> — без оверлея</div>
+    <div><b>Глушение FPV</b> — охристый пунктир, заливка 35 %</div>
+    <div><b>Глушение связи</b> — тёплый серо-коричневый сплошной контур</div>
+    <div><b>Спуфинг GPS</b> — синий двойной «дрожащий» пунктир</div>
+    <div><b>Мёртвая зона</b> — тёмная заливка, тройной контур</div>
+  </div>
+
+<script>
+  var STATES = ['Чисто', 'Глушение FPV', 'Глушение связи', 'Спуфинг GPS', 'Мёртвая зона'];
+  var CLASSES = ['s0', 's1', 's2', 's3', 's4'];
+  var row = document.getElementById('row');
+  var captions = [];
+
+  for (var i = 0; i < 5; i += 1) {
+    var wrap = document.createElement('div');
+    var cell = document.createElement('div');
+    cell.className = 'cell ' + CLASSES[i];
+    cell.setAttribute('data-state', i);
+    cell.setAttribute('role', 'button');
+    cell.setAttribute('tabindex', '0');
+    cell.setAttribute('aria-label', STATES[i]);
+    var cap = document.createElement('div');
+    cap.className = 'cap';
+    cap.textContent = STATES[i];
+    wrap.appendChild(cell);
+    wrap.appendChild(cap);
+    captions.push(cap);
+    row.appendChild(wrap);
+
+    cell.addEventListener('click', function () { cycle(this); });
+    cell.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cycle(this); }
+    });
+  }
+
+  function cycle(cell) {
+    var next = (Number(cell.getAttribute('data-state')) + 1) % 5;
+    cell.setAttribute('data-state', next);
+    cell.className = 'cell ' + CLASSES[next];
+    cell.setAttribute('aria-label', STATES[next]);
+    var cap = cell.parentNode.querySelector('.cap');
+    cap.textContent = STATES[next];
+  }
+
+  document.getElementById('labels').addEventListener('click', function () {
+    var hidden = captions[0].classList.toggle('hidden');
+    captions.forEach(function (c) { c.classList.toggle('hidden', hidden); });
+    this.textContent = hidden ? 'Показать подписи' : 'Скрыть подписи';
+  });
+
+  document.getElementById('reset').addEventListener('click', function () {
+    document.querySelectorAll('.cell').forEach(function (cell, i) {
+      cell.setAttribute('data-state', i);
+      cell.className = 'cell ' + CLASSES[i];
+      cell.setAttribute('aria-label', STATES[i]);
+      cell.parentNode.querySelector('.cap').textContent = STATES[i];
+    });
+  });
+
+  document.getElementById('check').addEventListener('click', function () {
+    var btn = this;
+    var timer = document.getElementById('timer');
+    captions.forEach(function (c) { c.classList.add('hidden'); });
+    btn.disabled = true;
+    var left = 5;
+    timer.textContent = left;
+    var iv = setInterval(function () {
+      left -= 1;
+      timer.textContent = left;
+      if (left <= 0) {
+        clearInterval(iv);
+        timer.textContent = '—';
+        captions.forEach(function (c) { c.classList.remove('hidden'); });
+        btn.disabled = false;
+      }
+    }, 1000);
+  });
+</script>
+</body>
+</html>
